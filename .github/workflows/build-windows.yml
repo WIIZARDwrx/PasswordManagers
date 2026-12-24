@@ -16,7 +16,6 @@ jobs:
         with:
           version: '6.6.3'
           arch: win64_msvc2019_64
-          modules: 'qtbase'
           python-version: '3.11'
           
       - name: Install PostgreSQL (libpq)
