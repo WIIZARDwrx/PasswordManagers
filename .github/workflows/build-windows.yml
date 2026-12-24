@@ -14,10 +14,11 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.7.3'
+          version: '6.6.3'
           arch: win64_msvc2019_64
           modules: 'qtbase'
-
+          python-version: '3.11'
+          
       - name: Install PostgreSQL (libpq)
         run: |
           choco install postgresql17 --params '/Password:postgres' -y --no-progress
