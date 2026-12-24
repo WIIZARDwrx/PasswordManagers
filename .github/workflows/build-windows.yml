@@ -17,10 +17,9 @@ jobs:
           version: '6.6.3'
           arch: win64_msvc2019_64
           python-version: '3.11'
-          
+
       - name: Install PostgreSQL (libpq)
-        run: |
-          choco install postgresql17 --params '/Password:postgres' -y --no-progress
+        run: choco install postgresql17 --params '/Password:postgres' -y --no-progress
 
       - name: Configure (CMake)
         run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
@@ -31,24 +30,33 @@ jobs:
       - name: Run crypto unit tests
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Deploy Qt runtime (windeployqt)
+      - name: Find exe
+        id: findexe
         run: |
-          windeployqt --release build/bin/Release/PasswordManager.exe
+          $exe = Get-ChildItem -Path build -Recurse -Filter PasswordManager.exe | Select-Object -First 1
+          if (-not $exe) { throw "PasswordManager.exe не найден после сборки" }
+          echo "EXE_PATH=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+          echo "EXE_DIR=$($exe.DirectoryName)" >> $env:GITHUB_OUTPUT
+
+      - name: Deploy Qt runtime (windeployqt)
+        run: windeployqt --release "${{ steps.findexe.outputs.EXE_PATH }}"
 
       - name: Copy PostgreSQL client DLLs
         run: |
+          $dir = "${{ steps.findexe.outputs.EXE_DIR }}"
           $pg = "C:\Program Files\PostgreSQL\17\bin"
-          Copy-Item "$pg\libpq.dll" build/bin/Release/
-          Copy-Item "$pg\libssl-3-x64.dll" build/bin/Release/
-          Copy-Item "$pg\libcrypto-3-x64.dll" build/bin/Release/
-          Copy-Item "$pg\libintl-9.dll" build/bin/Release/ -ErrorAction SilentlyContinue
-          Copy-Item "$pg\libiconv-2.dll" build/bin/Release/ -ErrorAction SilentlyContinue
+          Copy-Item "$pg\libpq.dll" $dir
+          Copy-Item "$pg\libssl-3-x64.dll" $dir
+          Copy-Item "$pg\libcrypto-3-x64.dll" $dir
+          Copy-Item "$pg\libintl-9.dll" $dir -ErrorAction SilentlyContinue
+          Copy-Item "$pg\libiconv-2.dll" $dir -ErrorAction SilentlyContinue
 
       - name: Copy config example
-        run: Copy-Item db.ini.example build/bin/Release/db.ini -ErrorAction SilentlyContinue
+        run: Copy-Item db.ini.example "${{ steps.findexe.outputs.EXE_DIR }}\db.ini" -ErrorAction SilentlyContinue
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: PasswordManager-Windows-x64
-          path: build/bin/Release/
+          path: ${{ steps.findexe.outputs.EXE_DIR }}
+
